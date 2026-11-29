@@ -145,10 +145,10 @@ The app is in [`apps/android`](apps/android) (Kotlin). It has a Receive / Send s
 
 ### Verifying the Android APK
 
-Each release lists `SHA256SUMS-android.txt` next to the APK. The APK itself carries the signing certificate; check that it is ours with `apksigner` from the Android SDK build-tools:
+Each release lists a `SHA256SUMS-android*.txt` file next to the APK. The APK itself carries the signing certificate; check that it is ours with `apksigner` from the Android SDK build-tools:
 
 ```
-apksigner verify --print-certs meshwav-0.9.0.apk
+apksigner verify --print-certs meshwav-1.0.0.apk
 ```
 
 The signer's certificate SHA-256 digest must be:
