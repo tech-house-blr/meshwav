@@ -2393,7 +2393,9 @@ dependencies = [
  "ksni",
  "meshwav-receiver",
  "png 0.17.16",
+ "raw-window-handle",
  "tray-icon",
+ "windows 0.54.0",
  "winresource",
 ]
 
