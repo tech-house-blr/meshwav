@@ -15,6 +15,7 @@ name = "meshwav-receiver"
 path = "src/main.rs"
 
 [dependencies]
+keywrap = { path = "../keywrap" }
 audio-protocol = { path = "../audio-protocol" }
 audio-codec = { path = "../audio-codec" }
 audio-transport = { path = "../audio-transport" }
