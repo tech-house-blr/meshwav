@@ -12,18 +12,17 @@ Status as of v0.9.3 and Android 0.12.3. "Done" means verified by CI or a test ru
 - Phone network change: Wi-Fi to mobile data and back recovers (Android 0.12.2 and later reopen a stuck output, #85); audio keeps playing while the phone is locked. Reported from a hand test on one phone.
 - Windows DPAPI key wrapping for agent and receiver identity keys (#87); CI runs the round trip. Tray Show window and Quit fixed, and closing the window stops the sender when stay-in-tray is off (#89). DPAPI and the tray were hand tested on one real PC (Boss's report).
 - 3-hour soak: no memory or file-descriptor growth. Agent restart: receiver back in about 4.5 s. 15 s agent stall: receiver reconnects by itself.
-- Retry of the bind for a minute at boot, for a slow Tailscale start (#90). CI-tested only; see Open item 3.
+- Retry of the bind for a minute at boot, for a slow Tailscale start (#90). CI-tested only; see Open item 1.
 - Android names from peers filtered to plain labels (#92, #93); Android replay window rejects replayed packets, matching the Linux receiver (#94, Android 0.12.3).
-- Read-through of the handshake, pairing and receive paths by the author: nothing exploitable found. Not independent; see Open item 5.
+- Read-through of the handshake, pairing and receive paths by the author: nothing exploitable found. Not independent; see Open item 3.
+- v0.9.3 installed on the Pi, agent starts under the sandboxed unit. Android 0.12.3 installed on the second phone and streams (Boss's report: works fine).
 
 ## Open
-1. Install v0.9.3 on every machine in use (the Pi is still on 0.9.2) and confirm the agent starts under the sandboxed unit.
-2. Install Android 0.12.3 on the second phone (and the first) and stream to it.
-3. Slow Tailscale boot (#46): reboot with Tailscale slow to come up; the agent must wait and bind.
-4. Crackling on Wi-Fi: not fixed.
-5. Independent read of the handshake and pairing code by someone who did not write it.
-6. Latency: the default Android output misses the target; only the native output meets it, on one phone. Native stays opt-in.
-7. Release hosting: apt/dnf repo and signed updates (none).
+1. Slow Tailscale boot (#46): reboot with Tailscale slow to come up; the agent must wait and bind.
+2. Crackling on Wi-Fi: not fixed.
+3. Independent read of the handshake and pairing code by someone who did not write it.
+4. Latency: the default Android output misses the target; only the native output meets it, on one phone. Native stays opt-in.
+5. Release hosting: apt/dnf repo and signed updates (none).
 
 ## Known limits
 - Android keys are in private app storage with backups off. Android Keystore wrapping is not built, on purpose.
