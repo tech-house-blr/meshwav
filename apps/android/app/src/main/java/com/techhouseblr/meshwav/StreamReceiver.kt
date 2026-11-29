@@ -36,6 +36,7 @@ object Stats {
     @Volatile var recvLateGaps = 0     // times more than 20 ms passed between two received packets
     @Volatile var recvMaxGapMs = 0     // longest time between two received packets
     @Volatile var trackLateStalls = -1
+    @Volatile var outputRestarts = 0  // times a stuck output stream was closed and reopened
     @Volatile var trackMaxGapMs = -1  // longest gap between two writes to the output
     @Volatile var kbps = 0          // 0 = not known yet
     @Volatile var frameMs = 0
@@ -55,7 +56,7 @@ object Stats {
     fun reset() {
         received = 0; lost = 0; late = 0; duplicates = 0; reordered = 0; trimmed = 0
         underruns = 0; resyncs = 0; reconnects = 0; bufferMs = 0; targetMs = 0; jitterMs = 0.0
-        decodeUs = 0.0; trackQueueMs = -1.0; trackBufferMs = 0; trackUnderruns = 0; trackStalls = -1; trackMaxGapMs = -1; trackLateWrites = -1; trackLateStalls = -1; recvLateGaps = 0; recvMaxGapMs = 0
+        decodeUs = 0.0; trackQueueMs = -1.0; trackBufferMs = 0; trackUnderruns = 0; trackStalls = -1; trackMaxGapMs = -1; trackLateWrites = -1; trackLateStalls = -1; outputRestarts = 0; recvLateGaps = 0; recvMaxGapMs = 0
         agentName = ""; kbps = 0; frameMs = 0; configNote = ""; lossless = false; qualityNote = ""; output = ""; standby = false; canPlayHere = false; remoteVolume = -1
         e2eMs = -1.0; e2eNetMs = 0.0; e2eBufMs = 0.0; e2eErrMs = -1.0
     }
@@ -478,7 +479,7 @@ class StreamReceiver(
         // The audio priority Android gives its own mixer threads; Java's MAX_PRIORITY is only a mild nudge.
         try { android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_URGENT_AUDIO) } catch (_: Throwable) {}
         val decoder: OpusDecoder
-        val sink: PcmSink
+        var sink: PcmSink
         var note = ""
         try {
             decoder = OpusDecoder()
@@ -490,6 +491,11 @@ class StreamReceiver(
         }
         val concealer = Concealer()
         var n = 0
+        // A stream that stays starved while writes arrive on time is stuck (seen on a phone after a 4.6 s network
+        // gap: 7 in 10 writes underran and nothing was audible). Reopen it; this adds nothing to normal latency.
+        var lastStalls = 0
+        var starvedChecks = 0
+        var lastRestartMs = 0L
         try {
             Stats.trackBufferMs = sink.bufferMs()
             while (running.get()) {
@@ -541,6 +547,25 @@ class StreamReceiver(
                         Stats.trackLateWrites = sink.lateWrites()
                         Stats.trackLateStalls = sink.lateStalls()
                         Stats.trackBufferMs = sink.bufferMs()
+                        val st = sink.stalls()
+                        if (st >= 0) {
+                            // 20 writes per check; 15 or more starved means the stream is not playing.
+                            starvedChecks = if (st - lastStalls >= 15) starvedChecks + 1 else 0
+                            lastStalls = st
+                            val nowMs = SystemClock.elapsedRealtime()
+                            if (starvedChecks >= 5 && nowMs - lastRestartMs > 3000) {
+                                starvedChecks = 0; lastRestartMs = nowMs
+                                try {
+                                    sink.close()
+                                    sink = PcmSink.create(context, Controls.nativeOutput).first
+                                    lastStalls = 0
+                                    Stats.outputRestarts++
+                                } catch (e: Throwable) {
+                                    Stats.state = "Audio restart error: ${e.javaClass.simpleName}: ${e.message}"
+                                    return
+                                }
+                            }
+                        }
                     }
                     if (Stats.state != "Playing") Stats.state = "Playing"
                     if (Stats.output.isEmpty()) Stats.output = note + sink.describe()
