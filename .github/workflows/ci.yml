@@ -53,4 +53,4 @@ jobs:
         with:
           toolchain: stable
       - run: cargo install --locked cargo-deny --version 0.22.1
-      - run: cargo deny check advisories bans sources
+      - run: cargo deny check advisories bans sources licenses
