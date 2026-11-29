@@ -91,6 +91,8 @@ class StreamReceiver(
         val punchSeq = AtomicLong(0); val ctlSeq = AtomicLong(0)
         /** Maps the agent's capture stamps onto our clock; only the receive thread touches it. */
         val clock = ClockSync()
+        /** Replay windows for the audio and control streams (authentic packets only); the receive thread owns them. */
+        val audioWin = ReplayWindow(); val ctlWin = ReplayWindow()
         var nextPingAt = 0L; var pings = 0
     }
 
@@ -386,9 +388,10 @@ class StreamReceiver(
             }
             val l = live ?: continue
             if (l !== lastLive) { lastLive = l; synchronized(lock) { captured.clear() } }
-            val p = Wire.open(l.keys.toReceiver, Wire.DIR_AGENT_TO_RECEIVER, STREAM_ID, buf, pkt.length)
-                ?: Wire.open(l.keys.toReceiver, Wire.DIR_AGENT_TO_RECEIVER, CONTROL_STREAM, buf, pkt.length)
-                ?: continue
+            val audioPkt = Wire.open(l.keys.toReceiver, Wire.DIR_AGENT_TO_RECEIVER, STREAM_ID, buf, pkt.length)
+            val p = audioPkt ?: Wire.open(l.keys.toReceiver, Wire.DIR_AGENT_TO_RECEIVER, CONTROL_STREAM, buf, pkt.length) ?: continue
+            // Authentic but already seen (or too old): a replay. Dropped before it can refresh the keepalive or act.
+            if (!(if (audioPkt != null) l.audioWin else l.ctlWin).accept(p.seq)) continue
             val now = SystemClock.elapsedRealtime()
             lastAlive = now
             if (awaitingAck) {
