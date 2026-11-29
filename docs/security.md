@@ -19,7 +19,7 @@ System audio content (may contain private material); control over the desktop's 
 | Pairing brute force | 6-digit code, 5 attempts, lockout, 2-min expiry, code never logged at info level. |
 | Resource exhaustion (handshake flood, UDP flood) | At most 2 pending unauthenticated handshakes and 5 new handshakes per second per source address, inside a shared cap of 16 pending and 30 per second, so one device cannot lock the others out. Short timeouts, unauthenticated UDP dropped before any parsing beyond header, bounded queues. |
 | A pairing link or typed line points the phone at a host outside the tailnet | The Android app refuses any host that is not a tailnet address literal, in the activity and again in the playback service. A `meshwav://pair` link also asks for confirmation (host and key fingerprint) before the code is used. |
-| Credentials leakage | No hardcoded secrets. Keys generated on first run, stored with 0600 perms (Windows: DPAPI; Android: Keystore-wrapped). |
+| Credentials leakage | No hardcoded secrets. Keys generated on first run, stored with 0600 perms (Windows: DPAPI; Android: app-private storage with backups off; Keystore wrapping is not built). |
 | Audio sent to third parties | None: no analytics, no cloud calls; only tailnet peers. Documented and test-checked (no outbound to non-tailnet addresses). |
 | Downgrade | The version byte is in every frame and the fixed `meshwav-v1` prologue is bound into the handshake transcript. Codec choice is not bound; it is negotiated inside the encrypted session. |
 
@@ -42,7 +42,7 @@ Removing a paired device: `meshwav remove <device>` (or Remove in the Send tab) 
 
 ## Security review of 0.4.0
 
-A first review of the protocol, handshake, key storage, binding, pairing link and dependencies, done before 1.0. It was a read-through plus targeted tests, not an audit by a third party.
+A first review of the protocol, handshake, key storage, binding, pairing link and dependencies, done before 1.0. A later author read-through (v0.9.3 / Android 0.12.3) of the session, packet, control and jitter code found nothing remotely exploitable; its one real gap, the missing Android replay window, was fixed in 0.12.3. Still not independent. It was a read-through plus targeted tests, not an audit by a third party.
 
 Fixed after the review:
 - **Pairing link (high).** The Android app started pairing as soon as a `meshwav://pair` link was opened, with no confirmation and no check that the host was on the tailnet. A link on any web page could make the phone play an attacker's audio, contact an address outside the tailnet and keep that sender as its default. The app now refuses non-tailnet hosts and asks the user to confirm.
@@ -70,4 +70,4 @@ Reading the receivers, the Noise code and the process handling turned up one rea
 
 Checked and found fine in the same pass: no shell or command-string execution anywhere (`pactl`, `parec`, `pacat` and `systemctl` get argument lists); device names from a paired receiver have control characters removed, so they cannot inject terminal escapes; the control socket is owner-only; the Linux GUI only fills in a pairing link and never pairs by itself; the Android Noise code and message parsing are strict and bounded; the Android app has no third-party runtime libraries, only JUnit for tests.
 
-Small items left: pasting a hostile link into the Linux receiver and pairing triggers a DNS lookup for its host before the tailnet check refuses it. The Android receiver has no replay window of its own (the jitter buffer drops duplicates and the socket accepts only the sender's address). The `pactl` redirect logic was read for injection, not for races, and the GUI drawing code was not reviewed.
+Small items left: pasting a hostile link into the Linux receiver and pairing triggers a DNS lookup for its host before the tailnet check refuses it. (The Android receiver's missing replay window was added in Android 0.12.3.) The `pactl` redirect logic was read for injection, not for races, and the GUI drawing code was not reviewed.

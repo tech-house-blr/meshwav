@@ -1,6 +1,6 @@
 # Production checklist
 
-Status as of v0.9.3 and Android 0.12.3. "Done" means verified by CI or a test run; "Open" needs a person, a device or a decision.
+Status as of 1.0.0 (desktop and Android). "Done" means verified by CI or a test run; "Open" needs a person, a device or a decision.
 
 ## Done
 - Parsers fuzz-tested with seeded inputs; three peer-reachable crashes fixed (#64).
@@ -14,15 +14,15 @@ Status as of v0.9.3 and Android 0.12.3. "Done" means verified by CI or a test ru
 - 3-hour soak: no memory or file-descriptor growth. Agent restart: receiver back in about 4.5 s. 15 s agent stall: receiver reconnects by itself.
 - Retry of the bind for a minute at boot, for a slow Tailscale start (#90). CI-tested only; see Open item 1.
 - Android names from peers filtered to plain labels (#92, #93); Android replay window rejects replayed packets, matching the Linux receiver (#94, Android 0.12.3).
-- Read-through of the handshake, pairing and receive paths by the author: nothing exploitable found. Not independent; see Open item 3.
+- Read-through of the handshake, pairing and receive paths by the author: nothing exploitable found. Not independent; see Open item 2.
 - v0.9.3 installed on the Pi, agent starts under the sandboxed unit. Android 0.12.3 installed on the second phone and streams (Boss's report: works fine).
 
 ## Open
 1. Slow Tailscale boot (#46): reboot with Tailscale slow to come up; the agent must wait and bind.
-2. Crackling on Wi-Fi: not fixed.
-3. Independent read of the handshake and pairing code by someone who did not write it.
-4. Latency: the default Android output misses the target; only the native output meets it, on one phone. Native stays opt-in.
-5. Release hosting: apt/dnf repo and signed updates (none).
+2. Independent read of the handshake and pairing code by someone who did not write it.
+3. Latency: the default Android output misses the target; only the native output meets it, on one phone. Native stays opt-in.
+4. Release hosting: apt/dnf repo and signed updates (none).
 
 ## Known limits
+- Audio runs over UDP. On a poor network packets are lost and the stream can gap or crackle; Meshwav conceals short losses but cannot prevent them. Boss's decision: a limit of the transport, not a bug.
 - Android keys are in private app storage with backups off. Android Keystore wrapping is not built, on purpose.

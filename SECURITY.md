@@ -1,6 +1,6 @@
 # Security Policy
 
-Meshwav is pre-1.0 software. The pairing and handshake code (a Noise XX/XXpsk3 implementation using the `snow` crate on the computer side, and a separate implementation on Android) is custom to this project and has not been independently audited. Do not rely on it for high-stakes use yet.
+The pairing and handshake code (a Noise XX/XXpsk3 implementation using the `snow` crate on the computer side, and a separate implementation on Android) is custom to this project and has not been independently audited. Do not rely on it for high-stakes use.
 
 An internal review of 0.4.0 found and fixed a pairing-link problem on Android, a handshake lock-out by a single tailnet device, and a weakness in code-only pairing (a fake sender could learn the code), which now needs a key fingerprint check. The full list of what was checked, fixed and left open is in [docs/security.md](docs/security.md#security-review-of-040).
 
@@ -13,7 +13,7 @@ Only the latest release gets fixes. Please update before reporting.
 Please do not open a public issue. Use GitHub's private vulnerability reporting
 (Security tab, "Report a vulnerability") on this repository. Include steps to reproduce and the affected version or commit.
 
-You can expect an acknowledgement within a few days. Fixes are made on a best-effort basis while the project is in early development.
+You can expect an acknowledgement within a few days. Fixes are made on a best-effort basis by a small team.
 
 ## Scope
 

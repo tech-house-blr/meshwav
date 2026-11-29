@@ -17,7 +17,7 @@
 
 Meshwav streams a device's audio to another device you own. A Linux or Windows computer or an Android phone can **send** (everything it plays), and a Linux or Windows computer or an Android phone can **receive** and play it. Devices find each other on your tailnet, pair once with a six-digit code, and from then on audio is encrypted end to end. Several receivers can be paired; exactly one plays at a time and you choose which.
 
-> **Status: pre-1.0, still being tested.** It works end to end on a real tailnet. The end-to-end latency target is only met with the optional native Android output, which is off by default and was tested on two phones (see [Performance](#performance)). The Windows build is new. The security design has not been independently reviewed. See [SECURITY.md](SECURITY.md) before relying on it.
+> **Status: 1.0.** It works end to end on a real tailnet. The end-to-end latency target is only met with the optional native Android output, which is off by default and was tested on two phones (see [Performance](#performance)). The Windows build is new. Audio runs over UDP, so a poor network can cause gaps or crackling; that is a limit of the transport, not a bug. The security design has not been independently reviewed. See [SECURITY.md](SECURITY.md) before relying on it.
 
 ## Features
 
@@ -136,7 +136,7 @@ If the tailnet is not up yet, the sender exits and systemd retries every 5 secon
 
 ## Android
 
-The app is in [`apps/android`](apps/android) (Kotlin, version 0.9.0). It has a Receive / Send switch and remembers the last mode.
+The app is in [`apps/android`](apps/android) (Kotlin). It has a Receive / Send switch and remembers the last mode.
 
 - **Receive.** Open a pairing window on the computer, then type the six-digit code on the phone and tap Pair. The app remembers every sender it has paired with: connect, make default or forget them under "Paired senders". With "Reconnect automatically" on (the default) it connects to the default sender when the app opens. A `meshwav://pair` link still works under "Use a pairing link instead". An opt-in "Low latency" checkbox lowers the receiver's jitter-buffer floor from 20 ms to 10 ms; it can crackle on a weak or relayed link, so it is off by default. An opt-in, experimental "Native audio output (AAudio)" checkbox plays through the phone's native audio API instead of AudioTrack; if it cannot open, the app falls back to AudioTrack and says why. It was tested on one phone only.
 - **Send.** Tap Start, allow Android's screen-capture prompt (only audio is taken), choose Lossless or Opus, then type the shown code on the computer (`meshwav pair 123456`). While sending, media volume on the phone is held at 0 and restored afterwards; some phones pause playback at 0. Lossless here is 48 kHz 16-bit audio as captured after Android's mixer, so it is not bit-perfect, and apps that block capture may be silent.
@@ -145,10 +145,10 @@ The app is in [`apps/android`](apps/android) (Kotlin, version 0.9.0). It has a R
 
 ### Verifying the Android APK
 
-Each release lists `SHA256SUMS-android.txt` next to the APK. The APK itself carries the signing certificate; check that it is ours with `apksigner` from the Android SDK build-tools:
+Each release lists a `SHA256SUMS-android*.txt` file next to the APK. The APK itself carries the signing certificate; check that it is ours with `apksigner` from the Android SDK build-tools:
 
 ```
-apksigner verify --print-certs meshwav-0.9.0.apk
+apksigner verify --print-certs meshwav-1.0.0.apk
 ```
 
 The signer's certificate SHA-256 digest must be:
