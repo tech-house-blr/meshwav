@@ -21,7 +21,7 @@ System audio content (may contain private material); control over the desktop's 
 | A pairing link or typed line points the phone at a host outside the tailnet | The Android app refuses any host that is not a tailnet address literal, in the activity and again in the playback service. A `meshwav://pair` link also asks for confirmation (host and key fingerprint) before the code is used. |
 | Credentials leakage | No hardcoded secrets. Keys generated on first run, stored with 0600 perms (Windows: DPAPI; Android: Keystore-wrapped). |
 | Audio sent to third parties | None: no analytics, no cloud calls; only tailnet peers. Documented and test-checked (no outbound to non-tailnet addresses). |
-| Downgrade | Version and codec set bound into the handshake transcript. |
+| Downgrade | The version byte is in every frame and the fixed `meshwav-v1` prologue is bound into the handshake transcript. Codec choice is not bound; it is negotiated inside the encrypted session. |
 
 ## Status after M4b
 Built and tested: Noise XX/XXpsk3 with pinned keys, pairing code (expiry, single use, lockout), per-session keys, bounded handshake state, 0600 key files, name sanitising.

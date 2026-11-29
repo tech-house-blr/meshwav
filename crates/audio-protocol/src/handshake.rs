@@ -66,7 +66,6 @@ pub fn pairing_psk(agent_public: &PublicKey, code: &str) -> [u8; 32] {
     h.finalize().into()
 }
 
-/// True for exactly six ASCII digits.
 /// Short form of a sender's public key for people to compare, like `4F2A-91C0-7B3E` (48 bits, upper
 /// case). A sender shows it with its pairing code; a receiver that found the sender by code alone
 /// shows what it found, and the person confirms they match before anything is sent. Without that
@@ -90,6 +89,7 @@ pub fn normalize_fingerprint(s: &str) -> Option<String> {
     Some(format!("{}-{}-{}", &t[0..4], &t[4..8], &t[8..12]))
 }
 
+/// True for exactly six ASCII digits.
 pub fn valid_code(code: &str) -> bool {
     code.len() == 6 && code.bytes().all(|b| b.is_ascii_digit())
 }
@@ -145,10 +145,17 @@ fn static_of(hs: &HandshakeState) -> Result<PublicKey, ProtocolError> {
         .ok_or(ProtocolError::Handshake("no remote static key"))
 }
 
+/// Invisible formatting characters (zero-width, direction marks and overrides, isolates, BOM) that
+/// `is_control` does not cover. They could make a device name display as another name or reorder
+/// the text around it.
+fn is_format_char(c: char) -> bool {
+    matches!(c, '\u{061C}' | '\u{200B}'..='\u{200F}' | '\u{202A}'..='\u{202E}' | '\u{2060}'..='\u{2064}' | '\u{2066}'..='\u{206F}' | '\u{FEFF}')
+}
+
 fn clean_name(raw: &[u8]) -> String {
     String::from_utf8_lossy(raw)
         .chars()
-        .filter(|c| !c.is_control())
+        .filter(|c| !c.is_control() && !is_format_char(*c))
         .take(MAX_DEVICE_NAME)
         .collect()
 }
@@ -336,5 +343,17 @@ mod invite_tests {
         assert_eq!(parse_invite(&h), None);
         // An invite is not a handshake frame, so a sender's handshake server never sees one.
         assert!(!is_handshake(&f));
+    }
+}
+
+#[cfg(test)]
+mod name_tests {
+    use super::*;
+
+    #[test]
+    fn names_lose_control_and_direction_characters() {
+        assert_eq!(clean_name("Pixel\u{202E}fdp.exe".as_bytes()), "Pixelfdp.exe");
+        assert_eq!(clean_name("a\u{200B}b\u{2066}c\u{FEFF}d\ne".as_bytes()), "abcde");
+        assert_eq!(clean_name("Galaxy S25 \u{1F3A7}".as_bytes()), "Galaxy S25 \u{1F3A7}");
     }
 }
