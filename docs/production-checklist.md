@@ -10,6 +10,7 @@ Status as of v0.9.2. "Done" means verified by CI or a test run; "Open" needs a p
 - Light systemd sandbox for the agent unit (#79).
 - Licenses check enabled in cargo-deny (#84).
 - Phone network change: Wi-Fi to mobile data and back recovers (Android 0.12.2 reopens a stuck output, #85); audio keeps playing while the phone is locked. Reported from a hand test on one phone.
+- Windows DPAPI key wrapping for agent and receiver identity keys (#87); CI runs the round trip. Hand test on a real PC still open under the Windows pass.
 - 3-hour soak: no memory or file-descriptor growth. Agent restart: receiver back in about 4.5 s. 15 s agent stall: receiver reconnects by itself.
 
 ## Open
@@ -19,7 +20,6 @@ Status as of v0.9.2. "Done" means verified by CI or a test run; "Open" needs a p
 4. Slow Tailscale boot (#46): reboot with Tailscale slow to come up; the agent must wait and bind.
 5. Package install test for the rpm.
 6. Independent read of the handshake and pairing code.
-7. Windows DPAPI key wrapping (not built).
-8. Android Keystore key wrapping (not built; skipped on purpose, keys are in private app storage with backups off).
-9. Latency: the default Android output misses the target; only the native output meets it, on one phone.
-10. Release hosting: apt/dnf repo and signed updates (none).
+7. Android Keystore key wrapping (not built; skipped on purpose, keys are in private app storage with backups off).
+8. Latency: the default Android output misses the target; only the native output meets it, on one phone.
+9. Release hosting: apt/dnf repo and signed updates (none).
