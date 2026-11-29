@@ -2132,6 +2132,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "keywrap"
+version = "0.9.2"
+dependencies = [
+ "windows 0.54.0",
+]
+
+[[package]]
 name = "khronos-egl"
 version = "6.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2357,6 +2364,7 @@ dependencies = [
  "cpal",
  "ctrlc",
  "getrandom 0.2.17",
+ "keywrap",
  "libc",
  "windows 0.54.0",
  "winresource",
@@ -2372,6 +2380,7 @@ dependencies = [
  "cpal",
  "ctrlc",
  "getrandom 0.2.17",
+ "keywrap",
  "libc",
  "winresource",
 ]

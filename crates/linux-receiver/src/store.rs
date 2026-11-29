@@ -112,12 +112,17 @@ pub fn load_or_create_identity(dir: &Path) -> std::io::Result<Keypair> {
     match std::fs::read_to_string(&path) {
         Ok(s) => {
             check_private(&path)?;
-            let k = unhex32(&s).ok_or_else(|| bad(format!("{} is not a 64-digit hex key", path.display())))?;
+            let plain = keywrap::unwrap(&s)?;
+            let k = unhex32(&plain).ok_or_else(|| bad(format!("{} is not a 64-digit hex key", path.display())))?;
+            // On Windows an older plain key file is rewrapped with DPAPI the first time it is read.
+            if keywrap::supported() && !keywrap::is_wrapped(&s) {
+                let _ = write_private(&path, &format!("{}\n", keywrap::wrap(plain.trim())?));
+            }
             Ok(Keypair::from_private(k))
         }
         Err(e) if e.kind() == ErrorKind::NotFound => {
             let kp = Keypair::generate();
-            write_private(&path, &format!("{}\n", hex(&kp.private)))?;
+            write_private(&path, &format!("{}\n", keywrap::wrap(&hex(&kp.private))?))?;
             Ok(kp)
         }
         Err(e) => Err(e),
