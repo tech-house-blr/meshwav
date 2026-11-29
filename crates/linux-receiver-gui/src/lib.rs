@@ -47,9 +47,15 @@ fn set_tray_state(t: &TrayHandle, state: String) {
 #[cfg(windows)]
 fn make_tray(tx: Sender<TrayCmd>, ctx: &egui::Context) -> Option<TrayHandle> {
     let (rgba, w, h) = decode_png(TRAY_ICON)?;
-    wintray::WinTray::new(rgba, w, h, tx, ctx.clone())
+    wintray::WinTray::new(rgba, w, h, tx, ctx.clone(), quit_now)
         .map_err(|e| eprintln!("meshwav-receiver-gui: no tray icon ({e}); the window works without it"))
         .ok()
+}
+/// Quit chosen in the tray menu: stop the sender (it is a separate process) and leave.
+#[cfg(windows)]
+fn quit_now() {
+    let _ = send::stop_service();
+    std::process::exit(0);
 }
 #[cfg(windows)]
 fn shutdown_tray(t: TrayHandle) {
@@ -231,6 +237,15 @@ fn volume_path(dir: &std::path::Path) -> PathBuf {
 impl App {
     fn new(cc: &eframe::CreationContext<'_>) -> Self {
         style(&cc.egui_ctx);
+        #[cfg(windows)]
+        {
+            use raw_window_handle::{HasWindowHandle, RawWindowHandle};
+            if let Ok(h) = cc.window_handle() {
+                if let RawWindowHandle::Win32(w) = h.as_raw() {
+                    wintray::set_window(w.hwnd.get());
+                }
+            }
+        }
         let (tx, rx) = channel();
         let tray = make_tray(tx, &cc.egui_ctx);
         let dir = store::default_dir();
@@ -575,6 +590,9 @@ impl eframe::App for App {
 
     fn on_exit(&mut self, _: Option<&eframe::glow::Context>) {
         self.stop();
+        // On Windows the sender is its own process; closing the app stops it too (the login startup entry stays).
+        #[cfg(windows)]
+        let _ = send::stop_service();
         if let Some(t) = self.tray.take() {
             shutdown_tray(t);
         }
