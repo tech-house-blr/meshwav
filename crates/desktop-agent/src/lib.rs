@@ -683,7 +683,27 @@ pub fn run(args: Vec<String>) {
         );
         std::process::exit(2);
     }
-    let sock = UdpSocket::bind(addr).expect("bind failed");
+    // Right after boot the tailnet address can be reported before the interface accepts it, so a failed
+    // bind is retried for up to a minute instead of ending the process.
+    let sock = {
+        let mut tries = 0u32;
+        loop {
+            match UdpSocket::bind(addr) {
+                Ok(s) => break s,
+                Err(e) if tries < 30 => {
+                    if tries == 0 {
+                        info!("cannot bind {addr} yet ({e}); retrying for up to 1 min");
+                    }
+                    tries += 1;
+                    std::thread::sleep(Duration::from_secs(2));
+                }
+                Err(e) => {
+                    eprintln!("bind {addr} failed: {e}");
+                    std::process::exit(2);
+                }
+            }
+        }
+    };
     info!("meshwav-agent listening on {addr}");
     info!("agent public key: {}", hex(&identity.public));
     info!("paired devices: {}", authorized.len());
