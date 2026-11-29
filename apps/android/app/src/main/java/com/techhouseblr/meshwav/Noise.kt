@@ -96,8 +96,28 @@ class NoiseInitiator(
         const val NAME_XXPSK3 = "Noise_XXpsk3_25519_ChaChaPoly_SHA256"
         const val MAX_NAME = 32
 
-        /** A label only, never an identity: control characters and anything past 32 characters are dropped. */
-        fun cleanName(raw: ByteArray): String = String(raw, Charsets.UTF_8).filter { !it.isISOControl() && it != '|' }.take(MAX_NAME).trim()
+        /**
+         * Invisible formatting characters (zero-width, direction marks and overrides, isolates, BOM) that
+         * isISOControl does not cover. They could make a name display as another or reorder nearby text.
+         */
+        private fun isFormatChar(c: Char): Boolean = c == '\u061C' || c in '\u200B'..'\u200F' || c in '\u202A'..'\u202E' ||
+            c in '\u2060'..'\u2064' || c in '\u2066'..'\u206F' || c == '\uFEFF'
+
+        private fun printable(c: Char): Boolean = !c.isISOControl() && !isFormatChar(c)
+
+        /** A label only, never an identity: control and formatting characters and anything past 32 characters are dropped. */
+        fun cleanName(raw: ByteArray): String = String(raw, Charsets.UTF_8).filter { printable(it) && it != '|' }.take(MAX_NAME).trim()
+
+        /** At most [MAX_NAME] bytes of UTF-8, cut on a character boundary so the agent never sees half a character. */
+        fun nameBytes(name: String): ByteArray {
+            var out = ByteArray(0)
+            for (cp in name.filter { printable(it) }.codePoints().toArray()) {
+                val b = String(Character.toChars(cp)).toByteArray()
+                if (out.size + b.size > MAX_NAME) break
+                out += b
+            }
+            return out
+        }
         private val rng = SecureRandom()
     }
 
@@ -204,7 +224,7 @@ class NoiseInitiator(
 
     /** -> s, se, [psk], payload(device name) */
     fun writeMsg3(deviceName: String): ByteArray {
-        val name = deviceName.filter { !it.isISOControl() }.toByteArray().let { if (it.size > MAX_NAME) it.copyOf(MAX_NAME) else it }
+        val name = nameBytes(deviceName)
         val s = encryptAndHash(localPub)
         mixKey(X25519.dh(localPriv, re))
         if (psk != null) mixKeyAndHash(psk)
