@@ -163,14 +163,54 @@ fn run(sock: UdpSocket, mut server: Server, src: Arc<Source>, t0: Instant) {
     }
 }
 
-/// Resample interleaved stereo i16 bytes to `extra` more frames, by linear interpolation.
+/// How much audio to keep queued in the output, in frames. Low on a calm device; raised by underruns, then
+/// lowered again step by step while none happen.
 #[cfg(any(test, target_os = "android"))]
-fn stretch(pcm: &[u8], extra: usize) -> Vec<u8> {
+struct Reserve {
+    target: i64,
+    changed_ns: i64,
+}
+
+#[cfg(any(test, target_os = "android"))]
+impl Reserve {
+    const MIN: i64 = 48 * 8;
+    const MAX: i64 = 48 * 20;
+    const CALM_NS: i64 = 30_000_000_000;
+
+    fn new(now_ns: i64) -> Self {
+        Reserve { target: Self::MIN, changed_ns: now_ns }
+    }
+
+    fn update(&mut self, underran: bool, now_ns: i64) {
+        if underran {
+            self.target = (self.target + 48 * 4).min(Self::MAX);
+            self.changed_ns = now_ns;
+        } else if now_ns - self.changed_ns > Self::CALM_NS {
+            self.target = (self.target - 48 * 2).max(Self::MIN);
+            self.changed_ns = now_ns;
+        }
+    }
+
+    /// Frames to add to (or, if negative, remove from) a chunk of `frames` when `queued` frames are waiting.
+    fn correction(&self, queued: i64, frames: usize) -> isize {
+        if queued < self.target {
+            (frames / 100).max(1) as isize
+        } else if queued > self.target + 48 * 12 {
+            -((frames / 200).max(1) as isize)
+        } else {
+            0
+        }
+    }
+}
+
+/// Resample interleaved stereo i16 bytes to `extra` more (or fewer) frames, by linear interpolation.
+#[cfg(any(test, target_os = "android"))]
+fn stretch(pcm: &[u8], extra: isize) -> Vec<u8> {
     let n = pcm.len() / 4;
     if n < 2 {
         return pcm.to_vec();
     }
-    let m = n + extra;
+    let m = (n as isize + extra).max(2) as usize;
     let at = |i: usize, ch: usize| i16::from_le_bytes([pcm[i * 4 + ch * 2], pcm[i * 4 + ch * 2 + 1]]) as f32;
     let mut out = Vec::with_capacity(m * 4);
     for j in 0..m {
@@ -187,6 +227,23 @@ fn stretch(pcm: &[u8], extra: usize) -> Vec<u8> {
 
 #[cfg(test)]
 mod stretch_tests {
+    #[test]
+    fn reserve_rises_on_underrun_and_falls_when_calm() {
+        let mut r = super::Reserve::new(0);
+        assert_eq!(r.correction(0, 480), 4);
+        assert_eq!(r.correction(400, 480), 0);
+        assert_eq!(r.correction(2000, 480), -2);
+        for t in 1..10 {
+            r.update(true, t);
+        }
+        assert_eq!(r.target, super::Reserve::MAX);
+        for t in 1..10 {
+            r.update(false, t * 31_000_000_000);
+        }
+        assert_eq!(r.target, super::Reserve::MIN);
+        assert_eq!(super::stretch(&[0; 1920], -2).len(), 478 * 4);
+    }
+
     #[test]
     fn adds_frames_and_keeps_both_ends() {
         let pcm: Vec<u8> = (0..480i16).flat_map(|i| [i, -i]).flat_map(i16::to_le_bytes).collect();

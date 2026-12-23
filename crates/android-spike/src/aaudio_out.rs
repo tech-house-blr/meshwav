@@ -12,9 +12,8 @@ use std::time::{Duration, Instant};
 
 const RATE: i64 = 48_000;
 const START_BURSTS: i32 = 4;
-// Audio kept queued in the stream. The sender's clock and the phone's differ, so without a reserve the queue
-// drains to empty and every small wobble underruns. The buffer must hold the reserve plus a chunk.
-const CUSHION_FRAMES: i64 = RATE * 20 / 1000;
+// The sender's clock and the phone's differ, so without a reserve the queue drains to empty and every small
+// wobble underruns. The buffer must hold the largest reserve (see `Reserve`) plus a chunk.
 const MIN_BUFFER_FRAMES: i32 = 48_000 * 35 / 1000;
 const WRITE_TIMEOUT: Duration = Duration::from_millis(200);
 const LATE_WRITE_NS: i64 = 20_000_000;
@@ -46,6 +45,7 @@ pub struct Out {
     late_stalls: AtomicI32,
     last_write_ns: AtomicI64,
     last_change_ns: AtomicI64,
+    reserve: std::sync::Mutex<crate::Reserve>,
 }
 
 // AAudio streams may be used from any thread; the calls here are the thread-safe ones.
@@ -90,6 +90,7 @@ impl Out {
             late_stalls: AtomicI32::new(0),
             last_write_ns: AtomicI64::new(0),
             last_change_ns: AtomicI64::new(now_ns()),
+            reserve: std::sync::Mutex::new(crate::Reserve::new(now_ns())),
         })
     }
 
@@ -114,11 +115,12 @@ impl Out {
         if late {
             self.late_writes.fetch_add(1, Ordering::Relaxed);
         }
-        // Running low: play this chunk 1% longer, which rebuilds the reserve within a second or two.
+        // Nudge the queue towards the reserve by playing this chunk slightly longer or shorter.
         let stretched;
-        let frames = pcm.len() / 4;
-        let pcm = if self.stream.frames_written() - self.stream.frames_read() < CUSHION_FRAMES {
-            stretched = crate::stretch(pcm, (frames / 100).max(1));
+        let queued = self.stream.frames_written() - self.stream.frames_read();
+        let extra = self.reserve.lock().map_or(0, |r| r.correction(queued, pcm.len() / 4));
+        let pcm = if extra != 0 {
+            stretched = crate::stretch(pcm, extra);
             &stretched[..]
         } else {
             pcm
@@ -154,7 +156,11 @@ impl Out {
         let now = now_ns();
         let cur = self.stream.buffer_size_in_frames();
         let cap = self.stream.buffer_capacity_in_frames();
-        if x > self.last_xruns.swap(x, Ordering::Relaxed) {
+        let underran = x > self.last_xruns.swap(x, Ordering::Relaxed);
+        if let Ok(mut r) = self.reserve.lock() {
+            r.update(underran, now);
+        }
+        if underran {
             self.stalls.fetch_add(1, Ordering::Relaxed);
             if late {
                 self.late_stalls.fetch_add(1, Ordering::Relaxed);
