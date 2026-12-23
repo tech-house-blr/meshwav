@@ -110,7 +110,7 @@ dependencies = [
 
 [[package]]
 name = "android-spike"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "audio-codec",
  "audio-protocol",
@@ -240,7 +240,7 @@ checksum = "1505bd5d3d116872e7271a6d4e16d81d0c8570876c8de68093a09ac269d8aac0"
 
 [[package]]
 name = "audio-codec"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "audiopus",
  "claxon",
@@ -250,7 +250,7 @@ dependencies = [
 
 [[package]]
 name = "audio-protocol"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "chacha20poly1305 0.10.1",
  "curve25519-dalek",
@@ -261,7 +261,7 @@ dependencies = [
 
 [[package]]
 name = "audio-transport"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "audio-protocol",
 ]
@@ -2381,7 +2381,7 @@ dependencies = [
 
 [[package]]
 name = "keywrap"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "windows 0.54.0",
 ]
@@ -2592,7 +2592,7 @@ dependencies = [
 
 [[package]]
 name = "meshwav"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "audio-protocol",
  "meshwav-agent",
@@ -2604,7 +2604,7 @@ dependencies = [
 
 [[package]]
 name = "meshwav-agent"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "audio-codec",
  "audio-protocol",
@@ -2620,7 +2620,7 @@ dependencies = [
 
 [[package]]
 name = "meshwav-receiver"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "audio-codec",
  "audio-protocol",
@@ -2635,7 +2635,7 @@ dependencies = [
 
 [[package]]
 name = "meshwav-receiver-gui"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "eframe",
  "ksni",
