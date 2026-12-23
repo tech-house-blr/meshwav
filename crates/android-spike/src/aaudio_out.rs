@@ -1,8 +1,7 @@
 //! Audio output through AAudio, the platform's native low-latency path.
 //!
-//! One shared output stream, 48 kHz stereo 16-bit. The buffer starts at a few bursts and grows by one burst
-//! whenever the stream underruns, so a device that needs more headroom gets it instead of crackling. After a
-//! quiet minute it gives one burst back, so a single hiccup does not cost latency for the rest of the session.
+//! One shared output stream, 48 kHz stereo 16-bit. Writes block while the buffer is full, so the buffer size is
+//! the delay. It starts small, grows when the stream underruns and shrinks back after a calm spell (see `Reserve`).
 use ndk::audio::{
     AudioContentType, AudioDirection, AudioFormat, AudioPerformanceMode, AudioSharingMode, AudioStream, AudioStreamBuilder,
     AudioUsage, Clockid,
@@ -11,13 +10,10 @@ use std::sync::atomic::{AtomicI32, AtomicI64, Ordering};
 use std::time::{Duration, Instant};
 
 const RATE: i64 = 48_000;
-const START_BURSTS: i32 = 4;
-// The sender's clock and the phone's differ, so without a reserve the queue drains to empty and every small
-// wobble underruns. The buffer must hold the largest reserve (see `Reserve`) plus a chunk.
-const MIN_BUFFER_FRAMES: i32 = 48_000 * 35 / 1000;
+// Buffer room above the reserve, for the chunk being written.
+const HEADROOM_FRAMES: i64 = RATE * 10 / 1000;
 const WRITE_TIMEOUT: Duration = Duration::from_millis(200);
 const LATE_WRITE_NS: i64 = 20_000_000;
-const SHRINK_AFTER_NS: i64 = 60_000_000_000;
 
 extern "C" {
     fn clock_gettime(clk: i32, ts: *mut [i64; 2]) -> i32;
@@ -32,7 +28,6 @@ fn now_ns() -> i64 {
 pub struct Out {
     stream: AudioStream,
     burst: i32,
-    start: i32,
     baseline: AtomicI32,
     last_xruns: AtomicI32,
     first: AtomicI32,
@@ -44,7 +39,6 @@ pub struct Out {
     late_writes: AtomicI32,
     late_stalls: AtomicI32,
     last_write_ns: AtomicI64,
-    last_change_ns: AtomicI64,
     reserve: std::sync::Mutex<crate::Reserve>,
 }
 
@@ -74,13 +68,12 @@ impl Out {
             })
             .map_err(|e| format!("{e:?}"))?;
         let burst = stream.frames_per_burst().max(1);
-        let start = (burst * START_BURSTS).max(MIN_BUFFER_FRAMES).min(stream.buffer_capacity_in_frames());
-        let _ = stream.set_buffer_size_in_frames(start);
+        let reserve = crate::Reserve::new(now_ns());
+        Self::resize(&stream, burst, reserve.target);
         stream.request_start().map_err(|e| format!("start: {e:?}"))?;
         Ok(Out {
             stream,
             burst,
-            start,
             baseline: AtomicI32::new(0),
             last_xruns: AtomicI32::new(0),
             first: AtomicI32::new(1),
@@ -89,9 +82,13 @@ impl Out {
             late_writes: AtomicI32::new(0),
             late_stalls: AtomicI32::new(0),
             last_write_ns: AtomicI64::new(0),
-            last_change_ns: AtomicI64::new(now_ns()),
-            reserve: std::sync::Mutex::new(crate::Reserve::new(now_ns())),
+            reserve: std::sync::Mutex::new(reserve),
         })
+    }
+
+    fn resize(stream: &AudioStream, burst: i32, reserve: i64) {
+        let frames = ((reserve + HEADROOM_FRAMES) as i32).max(burst * 2).min(stream.buffer_capacity_in_frames());
+        let _ = stream.set_buffer_size_in_frames(frames);
     }
 
     pub fn describe(&self) -> String {
@@ -153,23 +150,19 @@ impl Out {
             self.last_xruns.store(x, Ordering::Relaxed);
             return;
         }
-        let now = now_ns();
-        let cur = self.stream.buffer_size_in_frames();
-        let cap = self.stream.buffer_capacity_in_frames();
         let underran = x > self.last_xruns.swap(x, Ordering::Relaxed);
-        if let Ok(mut r) = self.reserve.lock() {
-            r.update(underran, now);
-        }
         if underran {
             self.stalls.fetch_add(1, Ordering::Relaxed);
             if late {
                 self.late_stalls.fetch_add(1, Ordering::Relaxed);
             }
-            self.last_change_ns.store(now, Ordering::Relaxed);
-            let _ = self.stream.set_buffer_size_in_frames((cur + self.burst).min(cap));
-        } else if cur > self.start && now - self.last_change_ns.load(Ordering::Relaxed) > SHRINK_AFTER_NS {
-            self.last_change_ns.store(now, Ordering::Relaxed);
-            let _ = self.stream.set_buffer_size_in_frames((cur - self.burst).max(self.start));
+        }
+        if let Ok(mut r) = self.reserve.lock() {
+            let was = r.target;
+            r.update(underran, now_ns());
+            if r.target != was {
+                Self::resize(&self.stream, self.burst, r.target);
+            }
         }
     }
 
