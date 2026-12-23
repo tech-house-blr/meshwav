@@ -163,6 +163,40 @@ fn run(sock: UdpSocket, mut server: Server, src: Arc<Source>, t0: Instant) {
     }
 }
 
+/// Resample interleaved stereo i16 bytes to `extra` more frames, by linear interpolation.
+#[cfg(any(test, target_os = "android"))]
+fn stretch(pcm: &[u8], extra: usize) -> Vec<u8> {
+    let n = pcm.len() / 4;
+    if n < 2 {
+        return pcm.to_vec();
+    }
+    let m = n + extra;
+    let at = |i: usize, ch: usize| i16::from_le_bytes([pcm[i * 4 + ch * 2], pcm[i * 4 + ch * 2 + 1]]) as f32;
+    let mut out = Vec::with_capacity(m * 4);
+    for j in 0..m {
+        let pos = j as f32 * (n - 1) as f32 / (m - 1) as f32;
+        let i = (pos as usize).min(n - 2);
+        let t = pos - i as f32;
+        for ch in 0..2 {
+            let v = at(i, ch) + (at(i + 1, ch) - at(i, ch)) * t;
+            out.extend_from_slice(&(v.round() as i16).to_le_bytes());
+        }
+    }
+    out
+}
+
+#[cfg(test)]
+mod stretch_tests {
+    #[test]
+    fn adds_frames_and_keeps_both_ends() {
+        let pcm: Vec<u8> = (0..480i16).flat_map(|i| [i, -i]).flat_map(i16::to_le_bytes).collect();
+        let out = super::stretch(&pcm, 5);
+        assert_eq!(out.len(), 485 * 4);
+        assert_eq!(out[..4], pcm[..4]);
+        assert_eq!(out[out.len() - 4..], pcm[pcm.len() - 4..]);
+    }
+}
+
 #[cfg(target_os = "android")]
 mod aaudio_out;
 

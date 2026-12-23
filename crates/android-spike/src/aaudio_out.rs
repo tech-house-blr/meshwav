@@ -12,6 +12,10 @@ use std::time::{Duration, Instant};
 
 const RATE: i64 = 48_000;
 const START_BURSTS: i32 = 4;
+// Audio kept queued in the stream. The sender's clock and the phone's differ, so without a reserve the queue
+// drains to empty and every small wobble underruns. The buffer must hold the reserve plus a chunk.
+const CUSHION_FRAMES: i64 = RATE * 20 / 1000;
+const MIN_BUFFER_FRAMES: i32 = 48_000 * 35 / 1000;
 const WRITE_TIMEOUT: Duration = Duration::from_millis(200);
 const LATE_WRITE_NS: i64 = 20_000_000;
 const SHRINK_AFTER_NS: i64 = 60_000_000_000;
@@ -70,9 +74,9 @@ impl Out {
             })
             .map_err(|e| format!("{e:?}"))?;
         let burst = stream.frames_per_burst().max(1);
-        let _ = stream.set_buffer_size_in_frames((burst * START_BURSTS).min(stream.buffer_capacity_in_frames()));
+        let start = (burst * START_BURSTS).max(MIN_BUFFER_FRAMES).min(stream.buffer_capacity_in_frames());
+        let _ = stream.set_buffer_size_in_frames(start);
         stream.request_start().map_err(|e| format!("start: {e:?}"))?;
-        let start = (burst * START_BURSTS).min(stream.buffer_capacity_in_frames());
         Ok(Out {
             stream,
             burst,
@@ -110,6 +114,15 @@ impl Out {
         if late {
             self.late_writes.fetch_add(1, Ordering::Relaxed);
         }
+        // Running low: play this chunk 1% longer, which rebuilds the reserve within a second or two.
+        let stretched;
+        let frames = pcm.len() / 4;
+        let pcm = if self.stream.frames_written() - self.stream.frames_read() < CUSHION_FRAMES {
+            stretched = crate::stretch(pcm, (frames / 100).max(1));
+            &stretched[..]
+        } else {
+            pcm
+        };
         let total = pcm.len() / 4;
         let mut done = 0usize;
         let deadline = Instant::now() + WRITE_TIMEOUT;
