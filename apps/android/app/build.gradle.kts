@@ -10,8 +10,8 @@ android {
         applicationId = "com.techhouseblr.meshwav"
         minSdk = 28 // ChaCha20-Poly1305 in javax.crypto
         targetSdk = 34
-        versionCode = 21
-        versionName = "1.0.2"
+        versionCode = 22
+        versionName = "1.0.3"
     }
     buildTypes {
         release {
