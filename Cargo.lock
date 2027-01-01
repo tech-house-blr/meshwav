@@ -105,7 +105,7 @@ dependencies = [
  "ndk-context",
  "ndk-sys 0.6.0+11769913",
  "num_enum",
- "thiserror 2.0.23",
+ "thiserror 2.0.30",
 ]
 
 [[package]]
@@ -245,7 +245,7 @@ dependencies = [
  "audiopus",
  "claxon",
  "flacenc",
- "thiserror 2.0.23",
+ "thiserror 2.0.30",
 ]
 
 [[package]]
@@ -256,7 +256,7 @@ dependencies = [
  "curve25519-dalek",
  "sha2 0.10.9",
  "snow",
- "thiserror 2.0.23",
+ "thiserror 2.0.30",
 ]
 
 [[package]]
@@ -1012,9 +1012,9 @@ checksum = "f27ae1dd37df86211c42e150270f82743308803d90a6f6e6651cd730d5e1732f"
 
 [[package]]
 name = "curve25519-dalek"
-version = "5.1.0"
+version = "5.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "94c1aa5a9b7626ed65ac0cf5ea9d4f1547af89017fbac20bd4de40022fff516f"
+checksum = "6c9d0676e79dd3ef3a892be92b0f85c903a7a26b8ddd51f6af3eee884bfcdb57"
 dependencies = [
  "cfg-if",
  "cpufeatures 0.3.2",
@@ -2302,7 +2302,7 @@ dependencies = [
  "jni-sys 0.4.1",
  "log",
  "simd_cesu8",
- "thiserror 2.0.23",
+ "thiserror 2.0.30",
  "windows-link 0.100.0",
 ]
 
@@ -3612,7 +3612,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "60dc65c0ff1a7ae1294b0c67b9f14baf70b644404010370171787bfac1038fc0"
 dependencies = [
  "libredox",
- "thiserror 2.0.23",
+ "thiserror 2.0.30",
 ]
 
 [[package]]
@@ -3967,7 +3967,7 @@ dependencies = [
  "log",
  "memmap2",
  "rustix 1.1.7",
- "thiserror 2.0.23",
+ "thiserror 2.0.30",
  "wayland-backend",
  "wayland-client",
  "wayland-csd-frame",
@@ -4161,11 +4161,11 @@ dependencies = [
 
 [[package]]
 name = "thiserror"
-version = "2.0.23"
+version = "2.0.30"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9db61b622b9f55b89547fe01fd3aa62b9a706d134861ddb1756ee1ddab6749e2"
+checksum = "e72bd5725cd8a3a56d81a92de131c7ee547b4197a9936e3002faa58f2ab4fbf9"
 dependencies = [
- "thiserror-impl 2.0.23",
+ "thiserror-impl 2.0.30",
 ]
 
 [[package]]
@@ -4181,13 +4181,14 @@ dependencies = [
 
 [[package]]
 name = "thiserror-impl"
-version = "2.0.23"
+version = "2.0.30"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "647b465dac7ed29b9fc76840e98499e8923b0a8f4c559590c8a5aead4a78422b"
+checksum = "8ae202eebd806adbad2b4f062a93543f8994f95f6fb710b3a6a57b4b1a3f6b38"
 dependencies = [
  "proc-macro2",
  "quote",
  "syn 3.0.10",
+ "unicode-ident",
 ]
 
 [[package]]
@@ -4370,7 +4371,7 @@ dependencies = [
  "objc2-foundation 0.3.2",
  "once_cell",
  "png 0.17.16",
- "thiserror 2.0.23",
+ "thiserror 2.0.30",
  "windows-sys 0.59.0",
 ]
 
